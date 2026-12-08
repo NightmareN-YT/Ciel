@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Browse from './Browse.jsx';
 import Downloads from './Downloads.jsx';
 import Installed from './Installed.jsx';
-import { OllamaModels } from './Models.jsx';
+import PageHeader from './PageHeader.jsx';
+import Tabs from './Tabs.jsx';
 import { gb } from './api.js';
 
 const E = (name, args) => window.shell.engine(name, args);
@@ -10,8 +11,7 @@ const clean = (e) => String(e?.message || e).replace(/^Error invoking remote met
 const GBYTES = 1073741824;
 
 // One page for everything about models: your PC, installed models, browsing and downloading.
-export default function ModelsPage({ settings, setSettings, jobs, version, models, refresh, startSetup, onBack }) {
-  const builtin = settings.engine !== 'ollama';
+export default function ModelsPage({ settings, setSettings, jobs, version, refresh, startSetup, onBack }) {
   const [tab, setTab] = useState('installed');
   const [specs, setSpecs] = useState(null);
   const [disk, setDisk] = useState({ free: 0, total: 0 });
@@ -37,19 +37,13 @@ export default function ModelsPage({ settings, setSettings, jobs, version, model
   };
   const loadSpecs = () => E('specs').then(setSpecs).catch((e) => setError(clean(e)));
 
+  useEffect(() => { loadSpecs(); }, []);
   useEffect(() => {
-    if (!builtin) return;
-    loadSpecs();
-  }, [builtin]);
-  useEffect(() => {
-    if (!builtin) return;
     reload(); // also runs whenever a download or install finishes (version changes)
     const t = setInterval(() => E('status').then(setStatus).catch(() => {}), 4000);
     return () => clearInterval(t);
-  }, [builtin, version]);
-  useEffect(() => {
-    if (builtin) E('diskFree', { dir: folder }).then(setDisk).catch(() => {});
-  }, [builtin, folder, version]);
+  }, [version]);
+  useEffect(() => { E('diskFree', { dir: folder }).then(setDisk).catch(() => {}); }, [folder, version]);
 
   async function chooseFolder() {
     try {
@@ -58,28 +52,10 @@ export default function ModelsPage({ settings, setSettings, jobs, version, model
     } catch (e) { setError(clean(e)); }
   }
 
-  if (!builtin) {
-    return (
-      <div className="hub">
-        <div className="hub-head">
-          <h1>Models</h1>
-          <button onClick={onBack}>Back to chat</button>
-        </div>
-        <p className="muted">You're using Ollama. The built-in engine adds model browsing, downloads and a "can it run?" check.</p>
-        <button onClick={() => setSettings((s) => ({ ...s, engine: 'builtin', model: '' }))}>Switch to the built-in engine</button>
-        <Downloads jobs={jobs} />
-        <OllamaModels models={models} refresh={refresh} settings={settings} setSettings={setSettings} jobs={jobs} />
-      </div>
-    );
-  }
-
   const gpuName = specs?.gpu?.name;
   return (
-    <div className="hub">
-      <div className="hub-head">
-        <h1>Models</h1>
-        <button onClick={onBack}>Back to chat</button>
-      </div>
+    <div className="page">
+      <PageHeader title="Models" onBack={onBack} />
 
       <div className="card">
         <div className="specs">
@@ -111,14 +87,14 @@ export default function ModelsPage({ settings, setSettings, jobs, version, model
       <Downloads jobs={jobs} />
       {error && <div className="error">{error}</div>}
 
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'installed'} className={tab === 'installed' ? 'on' : ''} onClick={() => setTab('installed')}>
-          Installed ({installed.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'browse'} className={tab === 'browse' ? 'on' : ''} onClick={() => setTab('browse')}>
-          Browse and download
-        </button>
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'installed', label: 'Installed', badge: installed.length },
+          { id: 'browse', label: 'Browse and download' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'installed' ? (
         <Installed settings={settings} setSettings={setSettings} status={status} installed={installed} reload={reload}

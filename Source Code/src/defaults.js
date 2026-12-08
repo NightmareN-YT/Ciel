@@ -1,13 +1,12 @@
 export const DEFAULTS = {
-  engine: 'builtin', // 'builtin' (llama.cpp, no Ollama needed) or 'ollama'
+  theme: 'dark', // 'dark' | 'light' | 'custom'
+  customColors: { bg: '#1b1626', text: '#ece7f5', accent: '#b48cff', think: '#e0b36a' },
   backend: 'auto', // GPU backend used when installing the built-in engine: auto | cuda | vulkan | cpu
   gpuLayers: 99,
   vramGB: '', // manual VRAM for GPUs that can't be read automatically
   kvCache: 'f16', // f16 | q8_0 | q4_0 (smaller = more context in the same VRAM)
   modelsDir: '',
-  ollamaDir: '',
   enginePath: '',
-  host: 'http://127.0.0.1:11434',
   model: '',
   think: true,
   personaId: 'default',

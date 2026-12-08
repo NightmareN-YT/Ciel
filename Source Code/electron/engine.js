@@ -1,6 +1,6 @@
 'use strict';
 // Built-in engine: runs llama.cpp's llama-server as a hidden child process and translates
-// between Ciel's (Ollama-shaped) requests and llama-server's OpenAI-compatible API.
+// between Ciel's chat requests and llama-server's OpenAI-compatible API.
 const { app, dialog, shell } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -22,7 +22,7 @@ const paramsOf = (f) => {
 const safeSize = (p) => { try { return fs.statSync(p).size; } catch { return 0; } };
 const inside = (dir, p) => { const r = path.relative(dir, p); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 
-// Ollama-style keep_alive ("5m", "30s", 300, -1) -> milliseconds (Infinity = never unload)
+// Durations like "5m", "30s", 300 (seconds) or -1 (never) -> milliseconds (Infinity = never unload)
 function parseKeepAlive(v) {
   if (v === undefined || v === null || v === '') return 5 * 60e3;
   if (typeof v === 'number') return v < 0 ? Infinity : v * 1000;
@@ -64,8 +64,6 @@ module.exports = function createEngine({ data, persist, getWin }) {
   const settings = () => data().settings || {};
   const root = () => path.join(app.getPath('userData'), 'engine');
   const modelsDir = () => (settings().modelsDir || '').trim() || path.join(app.getPath('userData'), 'models');
-  const ollamaDir = () =>
-    (settings().ollamaDir || '').trim() || process.env.OLLAMA_MODELS || path.join(os.homedir(), '.ollama', 'models');
   const ctxDefault = () => +settings().options?.num_ctx || 4096;
 
   /* ---------- model registry ---------- */
@@ -99,7 +97,7 @@ module.exports = function createEngine({ data, persist, getWin }) {
       missing: !fs.existsSync(m.path),
     }));
 
-  const toTag = (m) => ({
+  const toListItem = (m) => ({
     name: m.name,
     size: m.size || safeSize(m.path),
     details: { family: 'gguf', format: 'gguf', parameter_size: paramsOf(m.name), quantization_level: quantOf(m.name) },
@@ -124,52 +122,10 @@ module.exports = function createEngine({ data, persist, getWin }) {
   async function pickModels() {
     const r = await dialog.showOpenDialog(getWin(), {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'GGUF models', extensions: ['gguf'] }],
+      filters: [{ name: 'GGUF models', extensions: ['gguf'] }, { name: 'All files', extensions: ['*'] }],
     });
     if (r.canceled) return [];
     return r.filePaths.map((p) => addModel({ name: path.basename(p, '.gguf'), path: p, source: 'file' }).name);
-  }
-
-  // Ollama keeps models as manifests + blobs; the model blob is a normal GGUF file.
-  function importOllama() {
-    const base = ollamaDir();
-    const mroot = path.join(base, 'manifests');
-    if (!fs.existsSync(mroot)) throw new Error(`No Ollama models folder found at ${base}`);
-    const found = [];
-    const walk = (dir, rel) => {
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) walk(p, [...rel, e.name]);
-        else found.push({ file: p, rel, tag: e.name });
-      }
-    };
-    walk(mroot, []);
-    const entries = [];
-    for (const f of found) {
-      let man;
-      try { man = JSON.parse(fs.readFileSync(f.file, 'utf8')); } catch { continue; }
-      const layers = man.layers || [];
-      const model = layers.find((l) => /image\.model$/.test(l.mediaType));
-      if (!model) continue;
-      const blob = (l) => path.join(base, 'blobs', l.digest.replace(':', '-'));
-      const proj = layers.find((l) => /image\.projector$/.test(l.mediaType));
-      const parts = f.rel.slice(1).filter((x, i, a) => !(x === 'library' && i === 0 && a.length > 1));
-      entries.push({
-        name: `${parts.join('/')}:${f.tag}`,
-        path: blob(model),
-        mmproj: proj ? blob(proj) : undefined,
-        custom: layers.some((l) => /image\.system$/.test(l.mediaType)), // made with a baked-in system prompt
-      });
-    }
-    entries.sort((a, b) => Number(a.custom) - Number(b.custom)); // plain base models first
-    let added = 0;
-    let skipped = 0;
-    for (const e of entries) {
-      if (!fs.existsSync(e.path) || registry().some((m) => m.path === e.path)) { skipped++; continue; }
-      addModel({ name: e.name, path: e.path, mmproj: e.mmproj && fs.existsSync(e.mmproj) ? e.mmproj : undefined, source: 'ollama' });
-      added++;
-    }
-    return { added, skipped, folder: base };
   }
 
   /* ---------- engine install ---------- */
@@ -499,10 +455,9 @@ module.exports = function createEngine({ data, persist, getWin }) {
     if (!resolveEngine()) await installEngine({ backend: args.backend }, at(1), signal); // only when nothing is bundled
     else at(1)({ status: 'Engine is ready.' });
 
-    // 2. a model: yours if you have any (including Ollama's), otherwise one that fits this PC
+    // 2. a model: yours if you have any, otherwise one that fits this PC
     cancelled();
     at(2)({ status: 'Looking for models you already have…' });
-    if (!registry().length) { try { importOllama(); } catch {} }
     const fromDownload = async () => {
       at(2)({ status: 'Choosing a model that fits this PC…' });
       const pick = await chooseDefault(sp, at(2));
@@ -732,25 +687,26 @@ module.exports = function createEngine({ data, persist, getWin }) {
         prompt_eval_count: usage?.prompt_tokens ?? timings?.prompt_n,
       });
     } finally {
-      scheduleIdle(body.keep_alive);
+      scheduleIdle(body.keepAlive);
     }
   }
 
   /* ---------- entry points used by main.js ---------- */
+  // Quick requests from the chat UI. Paths are internal names, not a public API.
   async function json(method, p, body) {
     const ok = (d) => ({ ok: true, status: 200, data: d, error: null });
     const bad = (error, status = 400) => ({ ok: false, status, data: null, error });
     try {
       switch (p) {
-        case '/api/version':
-          return exePath() ? ok({ version: 'built-in' }) : bad('The built-in engine is not installed.', 0);
-        case '/api/tags':
-          return ok({ models: registry().map(toTag) });
-        case '/api/ps': {
+        case '/version':
+          return exePath() ? ok({ version: 'built-in' }) : bad('The engine is not installed.', 0);
+        case '/models':
+          return ok({ models: registry().map(toListItem) });
+        case '/running': {
           const m = srv && registry().find((x) => x.name === srv.name);
           return ok({ models: m ? [{ name: m.name, size: m.size, size_vram: m.size }] : [] });
         }
-        case '/api/show': {
+        case '/info': {
           const m = registry().find((x) => x.name === body?.model);
           if (!m) return bad('Model not found.', 404);
           return ok({
@@ -759,18 +715,17 @@ module.exports = function createEngine({ data, persist, getWin }) {
             parameters: `file ${m.path}${m.mmproj ? `\nvision file ${m.mmproj}` : ''}`,
           });
         }
-        case '/api/delete':
+        case '/remove':
           return ok({ removed: await removeModel({ name: body?.model }) });
-        case '/api/generate':
-          if (body?.keep_alive === 0 || body?.keep_alive === '0') {
-            await stopServer();
-          } else {
-            await ensureServer(body.model, ctxDefault());
-            scheduleIdle(body.keep_alive);
-          }
+        case '/load':
+          await ensureServer(body.model, ctxDefault());
+          scheduleIdle(body.keepAlive);
+          return ok({});
+        case '/unload':
+          await stopServer();
           return ok({});
         default:
-          return bad('This action is not available with the built-in engine.');
+          return bad('Unknown request.');
       }
     } catch (e) {
       return bad(String(e.message || e), 500);
@@ -782,7 +737,6 @@ module.exports = function createEngine({ data, persist, getWin }) {
       case 'status': return status();
       case 'models': return listModels();
       case 'pickModels': return pickModels();
-      case 'importOllama': return importOllama();
       case 'removeModel': return removeModel(args);
       case 'load':
         await ensureServer(args.name, ctxDefault());

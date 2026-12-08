@@ -22,7 +22,7 @@ function Chat({ chat, settings, onChange }) {
   const [input, setInput] = useState('');
   const [atts, setAtts] = useState([]);
   const [dragging, setDragging] = useState(false);
-  const [caps, setCaps] = useState(null); // model capabilities from Ollama, e.g. ['completion','vision','thinking']
+  const [caps, setCaps] = useState(null); // model capabilities, e.g. ['completion','vision']
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState(null); // 'compacting' | 'thinking' | 'answering'
   const [error, setError] = useState('');
@@ -104,7 +104,7 @@ function Chat({ chat, settings, onChange }) {
       messages,
       think: false,
       options: { temperature: 0.3, top_p: 0.9, top_k: 20, num_ctx: ctx },
-      keep_alive: settings.keepAlive,
+      keepAlive: settings.keepAlive,
       onChunk: (c) => { text += c.message?.content || ''; },
     });
     abortRef.current = h.abort;
@@ -237,7 +237,7 @@ function Chat({ chat, settings, onChange }) {
         presence_penalty: +(o.presence_penalty ?? 0),
         num_ctx: ctx,
       },
-      keep_alive: settings.keepAlive,
+      keepAlive: settings.keepAlive,
       onChunk: (c) => {
         const m = c.message || {};
         if (m.thinking) {
@@ -263,8 +263,8 @@ function Chat({ chat, settings, onChange }) {
             tps: c.eval_duration ? c.eval_count / (c.eval_duration / 1e9) : null,
             prompt: c.prompt_eval_count,
           };
-          // Learn how far the estimate is from Ollama's real count. Skip small counts: those
-          // usually mean part of the prompt was served from Ollama's cache.
+          // Learn how far the estimate is from the engine's real count. Skip small counts: those
+          // usually mean part of the prompt was served from the engine's prompt cache.
           if (c.prompt_eval_count && built.estimate > 0 && c.prompt_eval_count >= 0.7 * built.estimate) {
             const ratio = c.prompt_eval_count / built.estimate;
             calibRef.current = Math.min(2.5, Math.max(0.9, 0.6 * calibRef.current + 0.4 * ratio));
@@ -407,7 +407,7 @@ function Chat({ chat, settings, onChange }) {
           {chat.messages.length === 0 && (
             <div className="empty">
               <h1>{settings.model || 'Pick a model to begin'}</h1>
-              <p>Runs on this computer through Ollama. Nothing leaves your machine.</p>
+              <p>Runs on this computer. Nothing leaves your machine.</p>
             </div>
           )}
 

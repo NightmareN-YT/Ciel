@@ -2,7 +2,7 @@
   "name": "ciel",
   "productName": "Ciel",
   "version": "0.3.0",
-  "description": "Ciel: desktop app for local Ollama models",
+  "description": "Ciel: a desktop app for running AI models locally",
   "author": "you",
   "private": true,
   "main": "electron/main.js",

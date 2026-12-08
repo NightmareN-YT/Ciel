@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Chat from './Chat.jsx';
 import ModelsPage from './ModelsPage.jsx';
 import { JobsChip } from './Downloads.jsx';
 import { useJobs } from './useJobs.js';
-import Settings from './Settings.jsx';
+import SettingsPage from './SettingsPage.jsx';
+import { applyTheme } from './theme.js';
 import { api, gb, store } from './api.js';
 import { DEFAULTS, newChat } from './defaults.js';
 
@@ -18,22 +19,21 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [models, setModels] = useState([]);
   const [online, setOnline] = useState(false);
-  const [drawer, setDrawer] = useState(null);
-  const [view, setView] = useState('chat'); // 'chat' | 'models'
+  const [view, setView] = useState('chat'); // 'chat' | 'models' | 'settings'
   const [version, setVersion] = useState(0); // bumps whenever a download/install finishes
   const [stats, setStats] = useState(null);
   const [query, setQuery] = useState('');
-  const engineRef = useRef('builtin');
-  engineRef.current = settings?.engine;
 
   // load
   useEffect(() => {
     (async () => {
-      const s = (await store.get('settings')) || {};
+      const saved = (await store.get('settings')) || {};
+      const s = Object.fromEntries(Object.entries(saved).filter(([k]) => k in DEFAULTS)); // drop settings from older builds
       const c = await store.get('chats');
       setSettings({
         ...DEFAULTS,
         ...s,
+        customColors: { ...DEFAULTS.customColors, ...(s.customColors || {}) },
         identity: { ...DEFAULTS.identity, ...(s.identity || {}) },
         options: { ...DEFAULTS.options, ...(s.options || {}) },
         personas: s.personas?.length ? s.personas : DEFAULTS.personas,
@@ -52,6 +52,11 @@ export default function App() {
     return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop); };
   }, []);
 
+  // theme
+  useEffect(() => {
+    if (settings) applyTheme(settings.theme, settings.customColors);
+  }, [settings?.theme, settings?.customColors]);
+
   // persist
   useEffect(() => {
     if (!settings) return;
@@ -68,8 +73,8 @@ export default function App() {
     if (document.hidden && force !== true) return; // no polling while minimised
     const ok = await api.ping();
     setOnline(ok);
-    // built-in models are files on disk, so they are listed even before the engine is installed
-    const list = ok || engineRef.current !== 'ollama' ? await api.models() : [];
+    // models are files on disk, so they are listed even before the engine is installed
+    const list = await api.models();
     setModels((prev) => (sameModels(prev, list) ? prev : list));
   }, []);
 
@@ -78,11 +83,10 @@ export default function App() {
   const jobs = useJobs({ onFinished: () => { setVersion((v) => v + 1); refresh(true); } });
   useEffect(() => {
     if (!settings) return;
-    // settings are saved to the main process after a short delay, so wait a moment after an engine change
-    const first = setTimeout(() => refresh(true), 450);
+    refresh(true);
     const t = setInterval(refresh, 6000);
-    return () => { clearTimeout(first); clearInterval(t); };
-  }, [settings?.host, settings?.engine, !!settings, refresh]);
+    return () => clearInterval(t);
+  }, [!!settings, refresh]);
 
   useEffect(() => {
     if (!settings) return;
@@ -155,7 +159,7 @@ export default function App() {
     <div className="app">
       <aside className="side">
         <div className="brand">
-          <span className={'dot ' + (online ? 'on' : 'off')} title={online ? 'Engine ready' : settings.engine === 'ollama' ? 'Ollama is not reachable' : 'Engine not installed'} />
+          <span className={'dot ' + (online ? 'on' : 'off')} title={online ? 'Engine ready' : 'Engine not installed'} />
           Ciel
         </div>
         <button className="primary" onClick={addChat}>New chat</button>
@@ -171,18 +175,19 @@ export default function App() {
         <JobsChip jobs={jobs} onOpen={() => setView('models')} />
         <div className="side-foot">
           <button onClick={() => setView('models')} className={view === 'models' ? 'on' : ''}>Models</button>
-          <button onClick={() => setDrawer('settings')}>Settings</button>
+          <button onClick={() => setView('settings')} className={view === 'settings' ? 'on' : ''}>Settings</button>
         </div>
       </aside>
 
       <main>
-        {view === 'models' ? (
+        {view === 'settings' ? (
+          <SettingsPage settings={settings} setSettings={setSettings} onBack={() => setView('chat')} />
+        ) : view === 'models' ? (
           <ModelsPage
             settings={settings}
             setSettings={setSettings}
             jobs={jobs}
             version={version}
-            models={models}
             refresh={() => refresh(true)}
             startSetup={startSetup}
             onBack={() => setView('chat')}
@@ -211,15 +216,9 @@ export default function App() {
           <button onClick={exportChat} disabled={!active.messages.length}>Export</button>
         </header>
 
-        {!online && settings.engine === 'ollama' && (
+        {!online && (
           <div className="banner">
-            Can't reach Ollama at {settings.host}.
-            <button onClick={async () => { await api.startOllama(); setTimeout(() => refresh(true), 1500); }}>Start Ollama</button>
-          </div>
-        )}
-        {!online && settings.engine !== 'ollama' && (
-          <div className="banner">
-            The built-in engine isn't installed yet.
+            The engine isn't installed yet.
             <button onClick={startSetup} disabled={jobs.keys.has('setup')}>{jobs.keys.has('setup') ? 'Setting up…' : 'Set up'}</button>
           </div>
         )}
@@ -229,18 +228,6 @@ export default function App() {
         )}
       </main>
 
-      {drawer && (
-        <>
-          <div className="scrim" onClick={() => setDrawer(null)} />
-          <aside className="drawer">
-            <div className="drawer-head">
-              <strong>Settings</strong>
-              <button onClick={() => setDrawer(null)}>Close</button>
-            </div>
-            <Settings settings={settings} setSettings={setSettings} />
-          </aside>
-        </>
-      )}
     </div>
   );
 }

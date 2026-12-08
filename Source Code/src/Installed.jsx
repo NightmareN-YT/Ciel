@@ -41,8 +41,8 @@ export default function Installed({ settings, setSettings, status, installed, re
           <strong>Quick setup</strong>
           <p>
             {status?.installed
-              ? 'One click: uses a model you already have (including your Ollama models) or downloads one that fits this PC, then loads it to make sure it works.'
-              : 'One click: installs the engine for your GPU, uses your Ollama models or downloads one that fits this PC, then loads it to make sure it works.'}
+              ? 'One click: uses a model you already have or downloads one that fits this PC, then loads it to make sure it works.'
+              : 'One click: installs the engine for your GPU, then uses a model you already have or downloads one that fits this PC, and loads it to make sure it works.'}
           </p>
           <button className="primary" onClick={startSetup} disabled={setupRunning}>
             {setupRunning ? 'Setting up…' : 'Set up everything'}
@@ -89,7 +89,7 @@ export default function Installed({ settings, setSettings, status, installed, re
       <h2>Your models</h2>
       {installed.length === 0 && (
         <p className="muted">
-          No models yet. Add a .gguf file, import from Ollama, or <button className="link" onClick={onBrowse}>browse and download one</button>.
+          No models yet. Add a .gguf file, or <button className="link" onClick={onBrowse}>browse and download one</button>.
         </p>
       )}
       <ul className="rows">
@@ -125,16 +125,6 @@ export default function Installed({ settings, setSettings, status, installed, re
       <div className="inline wrap">
         <button className="primary" onClick={onBrowse}>Browse and download models</button>
         <button onClick={() => act(() => E('pickModels'), (r) => (r.length ? `Added ${r.join(', ')}` : ''))}>Add .gguf file…</button>
-        <button
-          onClick={() =>
-            act(
-              () => E('importOllama'),
-              (r) => `Imported ${r.added} model(s) from ${r.folder}. If one fails to load, download a GGUF of it instead.`
-            )
-          }
-        >
-          Import from Ollama
-        </button>
         <button onClick={() => act(() => E('openModelsDir'))}>Open models folder</button>
       </div>
     </div>

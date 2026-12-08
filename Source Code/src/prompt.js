@@ -23,7 +23,7 @@ export function composeSystem({ persona, identity, note }) {
     .replaceAll('{{user_name}}', identity.name?.trim() || 'the user');
 }
 
-// Convert a stored chat message into what Ollama's /api/chat expects.
+// Convert a stored chat message into what the engine's chat request expects.
 // full=false swaps attachments for short placeholders so old files/images stop costing tokens.
 export function toApi(m, full = true) {
   let content = m.content || '';

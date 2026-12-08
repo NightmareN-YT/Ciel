@@ -18,3 +18,8 @@ export const Stop = () => (
     <rect x="6" y="6" width="12" height="12" rx="2" />
   </svg>
 );
+export const ArrowLeft = () => (
+  <svg {...base}>
+    <path d="M19 12H5M12 19l-7-7 7-7" />
+  </svg>
+);

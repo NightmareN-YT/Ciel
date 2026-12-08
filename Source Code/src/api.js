@@ -6,26 +6,23 @@ export const store = {
 };
 
 export const api = {
-  ping: async () => (await J('GET', '/api/version')).ok,
+  ping: async () => (await J('GET', '/version')).ok, // is the engine installed?
   models: async () => {
-    const r = await J('GET', '/api/tags');
+    const r = await J('GET', '/models');
     return r.ok ? r.data.models || [] : [];
   },
   running: async () => {
-    const r = await J('GET', '/api/ps');
+    const r = await J('GET', '/running');
     return r.ok ? r.data.models || [] : [];
   },
   show: async (name) => {
-    const r = await J('POST', '/api/show', { model: name });
+    const r = await J('POST', '/info', { model: name });
     return r.ok ? r.data : null;
   },
-  remove: (name) => J('DELETE', '/api/delete', { model: name }),
-  load: (name, keepAlive = '5m') => J('POST', '/api/generate', { model: name, keep_alive: keepAlive }),
-  unload: (name) => J('POST', '/api/generate', { model: name, keep_alive: 0 }),
-  pull: (name, onProgress) => window.shell.stream('/api/pull', { model: name, stream: true }, onProgress),
-  create: (body, onProgress) => window.shell.stream('/api/create', { ...body, stream: true }, onProgress),
-  chat: ({ onChunk, ...body }) => window.shell.stream('/api/chat', { ...body, stream: true }, onChunk),
-  startOllama: () => window.shell.startOllama(),
+  remove: (name) => J('POST', '/remove', { model: name }),
+  load: (name, keepAlive = '5m') => J('POST', '/load', { model: name, keepAlive }),
+  unload: () => J('POST', '/unload', {}),
+  chat: ({ onChunk, ...body }) => window.shell.stream('/chat', body, onChunk),
   stats: () => window.shell.stats(),
 };
 
