@@ -1,0 +1,59 @@
+{
+  "name": "ciel",
+  "productName": "Ciel",
+  "version": "0.3.0",
+  "description": "Ciel: desktop app for local Ollama models",
+  "author": "you",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://127.0.0.1:5173 && cross-env ELECTRON_DEV=1 electron .\"",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "node scripts/fetch-engine.js && vite build && electron-builder --win",
+    "fetch-engine": "node scripts/fetch-engine.js",
+    "dist:slim": "node scripts/fetch-engine.js --backends=vulkan,cpu && vite build && electron-builder --win"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "mammoth": "^1.8.0",
+    "pdf-parse": "^1.1.1",
+    "react-markdown": "^9.0.1",
+    "remark-gfm": "^4.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "vite": "^5.4.11",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "local.ciel.app",
+    "productName": "Ciel",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "extraResources": [
+      {
+        "from": "engine",
+        "to": "engine"
+      }
+    ]
+  }
+}

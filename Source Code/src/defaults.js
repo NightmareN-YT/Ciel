@@ -1,0 +1,45 @@
+export const DEFAULTS = {
+  engine: 'builtin', // 'builtin' (llama.cpp, no Ollama needed) or 'ollama'
+  backend: 'auto', // GPU backend used when installing the built-in engine: auto | cuda | vulkan | cpu
+  gpuLayers: 99,
+  vramGB: '', // manual VRAM for GPUs that can't be read automatically
+  kvCache: 'f16', // f16 | q8_0 | q4_0 (smaller = more context in the same VRAM)
+  modelsDir: '',
+  ollamaDir: '',
+  enginePath: '',
+  host: 'http://127.0.0.1:11434',
+  model: '',
+  think: true,
+  personaId: 'default',
+  keepAlive: '5m',
+  identity: { name: '', about: '', tone: '', rules: '' },
+  personas: [
+    { id: 'default', name: 'Default', prompt: '' },
+    {
+      id: 'coder',
+      name: 'Coder',
+      prompt: 'You are an expert software engineer. Give working code first, then a short explanation.',
+    },
+    {
+      id: 'tutor',
+      name: 'Tutor',
+      prompt: 'You are a patient tutor. Explain step by step and check understanding with a short question.',
+    },
+  ],
+  maxThinkTokens: 1500, // 0 = never cut thinking short
+  answerReserve: 768, // tokens kept free for the reply
+  autoCompact: true,
+  compactAt: 80, // % of the available space that triggers auto-compact
+  compactKeep: 4, // newest messages kept word for word
+  compactWords: 150, // target summary length
+  compactInstructions: '',
+  options: { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 1.5, num_ctx: 4096 },
+};
+
+export const newChat = () => ({
+  id: crypto.randomUUID(),
+  title: 'New chat',
+  note: '',
+  messages: [],
+  updated: Date.now(),
+});
