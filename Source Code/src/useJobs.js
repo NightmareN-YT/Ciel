@@ -20,5 +20,5 @@ export function useJobs({ onFinished } = {}) {
       busy: open.length > 0,
       keys: new Set(open.map((j) => j.key)), // keys of jobs still queued or running
     };
-  }, [list]);
+  }, [list, m]);
 }

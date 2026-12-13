@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { gb } from './api.js';
-import { SIZE_BUCKETS, assessFit, canRun, estimateQ4Bytes, fmtParams, recommend, resolveParams } from './fit.js';
+import { GB, call as E, cleanError as clean, gb } from './util.js';
+import { SIZE_BUCKETS, activeFromName, assessFit, canRun, estimateQ4Bytes, fmtParams, recommend, resolveParams } from './fit.js';
 
-const E = (name, args) => window.shell.engine(name, args);
-const clean = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-const GBYTES = 1073741824;
 
 const SORTS = [
   ['downloads', 'Most downloaded'],
@@ -50,7 +47,7 @@ function Files({ repo, paramsB, fitCtx, disk, jobs, installedFiles, onDownload }
   const models = files.filter((f) => !f.mmproj).sort((a, b) => a.size - b.size);
   const fitOf = (f) => assessFit({ sizeBytes: f.size, paramsB, ...fitCtx });
   const best = recommend(models, fitOf);
-  const room = (f) => f.size > Math.max(0, disk.free - 0.5 * GBYTES);
+  const room = (f) => f.size > Math.max(0, disk.free - 0.5 * GB);
 
   const row = (f, fit) => {
     const active = jobs.keys.has(`dl:${repo}/${f.file}`);
@@ -116,6 +113,8 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
     try { setList(await E('hfList', { q: query, sort, limit })); } catch (e) { setError(clean(e)); }
     setLoading(false);
   };
+  // reload only when the search inputs change (loadList is recreated every render)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadList(); }, [query, sort, limit]);
 
   const installedRepos = useMemo(() => new Set(installed.map((m) => m.repo).filter(Boolean)), [installed]);
@@ -196,6 +195,7 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
                 {m.installed && <span className="tag">installed</span>}
                 <div className="muted">
                   {m.paramsB ? `${fmtParams(m.paramsB)} params` : 'size not listed'}
+                  {activeFromName(m.id) ? ` (${fmtParams(activeFromName(m.id))} active)` : ''}
                   {m.est ? ` · about ${gb(m.est)} GB at Q4` : ''} · {m.downloads.toLocaleString()} downloads · {m.likes.toLocaleString()} likes
                   {m.updated ? ` · updated ${ago(m.updated)}` : ''}
                 </div>

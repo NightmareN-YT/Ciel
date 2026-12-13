@@ -1,6 +1,4 @@
-import { gb } from './api.js';
-
-const pct = (p) => (p?.total ? Math.round((p.completed / p.total) * 100) : null);
+import { gb, pct } from './util.js';
 
 function JobRow({ job, onCancel }) {
   const p = job.progress;

@@ -5,7 +5,9 @@ import { JobsChip } from './Downloads.jsx';
 import { useJobs } from './useJobs.js';
 import SettingsPage from './SettingsPage.jsx';
 import { applyTheme } from './theme.js';
-import { api, gb, store } from './api.js';
+import { Cube, Gear, Plus } from './icons.jsx';
+import { api, store } from './api.js';
+import { gb } from './util.js';
 import { DEFAULTS, newChat } from './defaults.js';
 
 const sameModels = (a, b) =>
@@ -29,6 +31,7 @@ export default function App() {
     (async () => {
       const saved = (await store.get('settings')) || {};
       const s = Object.fromEntries(Object.entries(saved).filter(([k]) => k in DEFAULTS)); // drop settings from older builds
+      if (String(s.gpuLayers) === '99') s.gpuLayers = 'auto'; // the old default means "automatic" now
       const c = await store.get('chats');
       setSettings({
         ...DEFAULTS,
@@ -53,9 +56,11 @@ export default function App() {
   }, []);
 
   // theme
+  const theme = settings?.theme;
+  const customColors = settings?.customColors;
   useEffect(() => {
-    if (settings) applyTheme(settings.theme, settings.customColors);
-  }, [settings?.theme, settings?.customColors]);
+    if (theme) applyTheme(theme, customColors);
+  }, [theme, customColors]);
 
   // persist
   useEffect(() => {
@@ -81,15 +86,16 @@ export default function App() {
   // Downloads and installs live here, above every page, so they keep running (and stay visible)
   // when you leave the Models page.
   const jobs = useJobs({ onFinished: () => { setVersion((v) => v + 1); refresh(true); } });
+  const ready = !!settings;
   useEffect(() => {
-    if (!settings) return;
+    if (!ready) return;
     refresh(true);
     const t = setInterval(refresh, 6000);
     return () => clearInterval(t);
-  }, [!!settings, refresh]);
+  }, [ready, refresh]);
 
   useEffect(() => {
-    if (!settings) return;
+    if (!ready) return;
     const tick = async () => {
       if (document.hidden) return;
       const next = await api.stats();
@@ -98,7 +104,7 @@ export default function App() {
     tick();
     const t = setInterval(tick, 3000);
     return () => clearInterval(t);
-  }, [!!settings]);
+  }, [ready]);
 
   // pick a model automatically the first time
   useEffect(() => {
@@ -162,7 +168,7 @@ export default function App() {
           <span className={'dot ' + (online ? 'on' : 'off')} title={online ? 'Engine ready' : 'Engine not installed'} />
           Ciel
         </div>
-        <button className="primary" onClick={addChat}>New chat</button>
+        <button className="primary new-chat" onClick={addChat}><Plus /> New chat</button>
         <input className="search" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} />
         <nav className="chats">
           {filtered.map((c) => (
@@ -173,10 +179,10 @@ export default function App() {
           ))}
         </nav>
         <JobsChip jobs={jobs} onOpen={() => setView('models')} />
-        <div className="side-foot">
-          <button onClick={() => setView('models')} className={view === 'models' ? 'on' : ''}>Models</button>
-          <button onClick={() => setView('settings')} className={view === 'settings' ? 'on' : ''}>Settings</button>
-        </div>
+        <nav className="side-nav">
+          <button className={'nav-btn' + (view === 'models' ? ' on' : '')} onClick={() => setView('models')}><Cube /> Models</button>
+          <button className={'nav-btn' + (view === 'settings' ? ' on' : '')} onClick={() => setView('settings')}><Gear /> Settings</button>
+        </nav>
       </aside>
 
       <main>

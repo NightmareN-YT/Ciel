@@ -4,11 +4,8 @@ import Downloads from './Downloads.jsx';
 import Installed from './Installed.jsx';
 import PageHeader from './PageHeader.jsx';
 import Tabs from './Tabs.jsx';
-import { gb } from './api.js';
+import { GB, call as E, cleanError as clean, gb } from './util.js';
 
-const E = (name, args) => window.shell.engine(name, args);
-const clean = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-const GBYTES = 1073741824;
 
 // One page for everything about models: your PC, installed models, browsing and downloading.
 export default function ModelsPage({ settings, setSettings, jobs, version, refresh, startSetup, onBack }) {
@@ -25,7 +22,7 @@ export default function ModelsPage({ settings, setSettings, jobs, version, refre
   const effSpecs = useMemo(() => {
     if (!specs) return null;
     const manual = +settings.vramGB;
-    return { vramTotal: manual > 0 ? manual * GBYTES : specs.gpu?.vramTotal || 0, ramTotal: specs.ramTotal };
+    return { vramTotal: manual > 0 ? manual * GB : specs.gpu?.vramTotal || 0, ramTotal: specs.ramTotal };
   }, [specs, settings.vramGB]);
 
   const reload = async () => {
@@ -42,6 +39,7 @@ export default function ModelsPage({ settings, setSettings, jobs, version, refre
     reload(); // also runs whenever a download or install finishes (version changes)
     const t = setInterval(() => E('status').then(setStatus).catch(() => {}), 4000);
     return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
   useEffect(() => { E('diskFree', { dir: folder }).then(setDisk).catch(() => {}); }, [folder, version]);
 

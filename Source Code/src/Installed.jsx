@@ -1,10 +1,18 @@
 import { useState } from 'react';
-import { gb } from './api.js';
+import { call as E, cleanError as clean, gb } from './util.js';
 
-const E = (name, args) => window.shell.engine(name, args);
-const clean = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 // "Installed" tab: the engine, and the models you can use right now.
+// "fully on GPU", "30 of 36 layers on GPU (auto)", ...
+function describeLayers(l) {
+  if (!l) return '';
+  if (l.mode === 'manual') return `${l.ngl} layers on GPU (manual)`;
+  if (l.cpu) return 'on CPU';
+  if (l.unknown) return 'all layers requested on GPU (GPU memory unknown)';
+  if (l.full) return 'fully on GPU (auto)';
+  return `${l.layersOnGpu} of ${l.totalLayers} layers on GPU (auto)`;
+}
+
 export default function Installed({ settings, setSettings, status, installed, reload, jobs, startSetup, onBrowse }) {
   const [msg, setMsg] = useState('');
 
@@ -104,7 +112,7 @@ export default function Installed({ settings, setSettings, status, installed, re
                   {m.mmproj && <span className="tag">vision</span>}
                   <div className="muted">
                     {gb(m.size)} GB{m.params ? ` · ${m.params}` : ''}{m.quant ? ` · ${m.quant}` : ''}
-                    {m.missing ? ' · file missing' : loaded ? ' · loaded' : ''}
+                    {m.missing ? ' · file missing' : loaded ? ` · loaded, ${describeLayers(status.running.layers)}` : ''}
                   </div>
                 </div>
                 <div className="row-actions">

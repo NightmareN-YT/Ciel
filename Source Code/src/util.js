@@ -1,0 +1,12 @@
+// Small helpers shared by the screens.
+export const GB = 1073741824;
+export const gb = (bytes) => (bytes / GB).toFixed(1);
+
+// Progress { completed, total } -> whole percent, or null while the size is unknown.
+export const pct = (p) => (p?.total ? Math.round((p.completed / p.total) * 100) : null);
+
+// Calls into the engine (models, status, hardware, ...).
+export const call = (name, args) => window.shell.engine(name, args);
+
+// Electron prefixes errors from the main process; show only the message.
+export const cleanError = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

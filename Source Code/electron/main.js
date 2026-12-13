@@ -39,7 +39,7 @@ function persist() {
 }
 
 const createEngine = require('./engine');
-const engine = createEngine({ data, persist, getWin: () => win });
+const engine = createEngine({ app, dialog, shell, data, persist, getWin: () => win });
 const friendly = (e) => (e.message === 'fetch failed' ? "The engine isn't responding." : String(e.message || e));
 
 ipcMain.handle('store:get', (_e, key) => data()[key] ?? null);

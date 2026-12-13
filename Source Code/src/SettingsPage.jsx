@@ -238,8 +238,19 @@ export default function SettingsPage({ settings, setSettings, onBack }) {
                 <option value="cpu">CPU only</option>
               </select>
             </label>
-            <label>GPU layers<input type="number" min="0" value={settings.gpuLayers}
-              onChange={(e) => set({ gpuLayers: e.target.value })} /></label>
+            <label>GPU layers
+              <select
+                value={settings.gpuLayers === 'auto' ? 'auto' : 'manual'}
+                onChange={(e) => set({ gpuLayers: e.target.value === 'auto' ? 'auto' : /^\d+$/.test(String(settings.gpuLayers)) ? settings.gpuLayers : 20 })}
+              >
+                <option value="auto">Auto (best for this PC and model)</option>
+                <option value="manual">Manual</option>
+              </select>
+            </label>
+            {settings.gpuLayers !== 'auto' && (
+              <label>Layers on the GPU<input type="number" min="0" value={settings.gpuLayers}
+                onChange={(e) => set({ gpuLayers: e.target.value })} /></label>
+            )}
             <label>KV cache
               <select value={settings.kvCache} onChange={(e) => set({ kvCache: e.target.value })}>
                 <option value="f16">f16 (best quality)</option>
@@ -253,7 +264,12 @@ export default function SettingsPage({ settings, setSettings, onBack }) {
           <label>Use my own llama-server.exe (optional)<input value={settings.enginePath} placeholder="C:\path\to\llama-server.exe"
             onChange={(e) => set({ enginePath: e.target.value })} /></label>
           <p className="muted">
-            Auto picks CUDA on NVIDIA cards and switches to Vulkan or CPU by itself if a backend doesn't work on your PC.
+            <strong>Auto</strong> measures your free VRAM every time a model loads and puts as many layers on the GPU as fit
+            together with the context memory, so a model that is too big for the GPU still runs as fast as it can.
+            If the GPU still runs out of memory, Ciel retries with fewer layers.
+          </p>
+          <p className="muted">
+            The backend picks CUDA on NVIDIA cards and switches to Vulkan or CPU by itself if one doesn't work on your PC.
             Changes here apply the next time a model loads.
           </p>
         </div>

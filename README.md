@@ -31,6 +31,8 @@ Development: `npm run dev`. Requirements: Node.js 18+.
   - Your hardware and the models folder (folder picker, free disk space) are shown at the top.
 - **Settings:** Appearance, You and personas, Generation, Context, Engine.
 
+- **Conversation:** your messages on the right, the model's on the left (with a typing indicator while it loads or thinks).
+
 **Back to chat:** the big button at the top of the Models and Settings pages, or press Esc.
 
 ## Appearance
@@ -55,6 +57,15 @@ listed until you clear them.
   The messages stay visible but dimmed, and "Undo compaction" brings them back.
 - Tip: Settings → Engine → KV cache `q8_0` roughly halves context memory, so a larger context fits in 4 GB of VRAM.
 
+## Auto GPU layers
+
+Settings → Engine → GPU layers is **Auto** by default. Every time a model loads, Ciel measures the free VRAM, reads the model's
+layer sizes and attention shape from its GGUF header, and puts as many layers on the GPU as fit together with the context
+memory (KV cache) for the current context size and cache type. A model that is too big for the GPU still runs as fast as it can;
+if everything fits, everything goes to the GPU. If the GPU runs out of memory anyway, Ciel retries with 15% less, up to twice.
+Choose Manual to force a number. The Installed tab shows the result, for example "loaded, 30 of 36 layers on GPU (auto)".
+When the GPU's memory can't be read (some AMD/Intel cards), set your VRAM on the Models page or Ciel requests all layers.
+
 ## Engine
 
 Models load on first use and unload after the "Keep loaded for" time. Settings → Engine: GPU backend, GPU layers,
@@ -63,3 +74,30 @@ KV cache, models folder, or your own `llama-server.exe`. Models → Check for a 
 If the engine isn't included in a build, Models → Set up everything installs it.
 
 Data (settings and chats) is stored as JSON in `%APPDATA%/Ciel/data.json`.
+
+## Project layout
+
+```
+electron/   main process
+  main.js          window, saved data, wiring to the interface
+  engine.js        puts the engine modules together
+  env.js models.js huggingface.js system.js      paths, model list, downloads, hardware
+  runtime.js       which engine build to use, the llama-server process, auto GPU layers
+  gguf.js layers.js  GGUF header reader and the layer planner
+  chat.js          chat requests and streaming
+  install.js release.js  newer engine builds, GitHub release finder
+  setup.js         one-click setup (also the automatic model choice)
+src/        interface (React)
+  App.jsx          sidebar, pages, job queue, theme
+  Chat.jsx useChat.js Composer.jsx Message.jsx useAttachments.js compact.js context.js   chat
+  ModelsPage.jsx Installed.jsx Browse.jsx Downloads.jsx jobs.js useJobs.js fit.js        models
+  SettingsPage.jsx theme.js
+scripts/    fetch-engine.js (build step)
+tests/      npm test
+```
+
+## Tests
+
+`npm test` runs the logic tests (fit rules, download queue, themes, context trimming, compaction, GGUF reader, layer planner).
+On Linux and macOS it also runs the engine tests, which use stand-ins for llama-server, nvidia-smi, GitHub and Hugging Face
+(they are skipped on Windows). The screens themselves are not covered by automatic tests.

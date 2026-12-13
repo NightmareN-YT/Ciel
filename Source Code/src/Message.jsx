@@ -76,53 +76,63 @@ function ThinkingBlock({ text, secs, live }) {
 
 function Message({ m, live, phase, dim }) {
   const [copied, setCopied] = useState(false);
+
+  // you: on the right
   if (m.role === 'user') {
     return (
       <div className={'msg user' + (dim ? ' dim' : '')}>
-        <div className="who">You</div>
-        {m.images?.length > 0 && (
-          <div className="thumbs">
-            {m.images.map((b, i) => (
-              <img key={i} src={'data:image/jpeg;base64,' + b} alt="Attached image" />
-            ))}
-          </div>
-        )}
-        {m.files?.length > 0 && (
-          <div className="chips">
-            {m.files.map((f, i) => (
-              <span key={i} className="chip">{f.name}{f.truncated ? ' (truncated)' : ''}</span>
-            ))}
-          </div>
-        )}
-        {m.content && <div className="prose plain">{m.content}</div>}
+        <div className="bubble">
+          {m.images?.length > 0 && (
+            <div className="thumbs">
+              {m.images.map((b, i) => (
+                <img key={i} src={'data:image/jpeg;base64,' + b} alt="Attached image" />
+              ))}
+            </div>
+          )}
+          {m.files?.length > 0 && (
+            <div className="chips">
+              {m.files.map((f, i) => (
+                <span key={i} className="chip">{f.name}{f.truncated ? ' (truncated)' : ''}</span>
+              ))}
+            </div>
+          )}
+          {m.content && <div className="prose plain">{m.content}</div>}
+        </div>
       </div>
     );
   }
+
+  // the model: on the left
   const s = m.stats;
+  const waiting = live && !m.thinking && !m.content; // loading the model or reading the prompt
   return (
     <div className={'msg assistant' + (dim ? ' dim' : '')}>
-      {m.thinking && <ThinkingBlock text={m.thinking} secs={m.thinkSecs} live={live && phase === 'thinking'} />}
-      {m.content && <Markdown text={m.content} />}
-      {live && phase === 'answering' && <span className="caret" />}
-      {!live && m.content && (
-        <div className="foot">
-          {s?.tokens ? (
-            <span>
-              {s.tps ? `${s.tps.toFixed(1)} tok/s · ` : ''}
-              {s.tokens} tokens
-            </span>
-          ) : null}
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(m.content);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1200);
-            }}
-          >
-            {copied ? 'Copied' : 'Copy reply'}
-          </button>
-        </div>
-      )}
+      <div className="avatar" aria-hidden="true">C</div>
+      <div className="bubble">
+        {m.thinking && <ThinkingBlock text={m.thinking} secs={m.thinkSecs} live={live && phase === 'thinking'} />}
+        {m.content && <Markdown text={m.content} />}
+        {waiting && <span className="typing" role="status" aria-label="Ciel is working"><i /><i /><i /></span>}
+        {live && phase === 'answering' && <span className="caret" />}
+        {!live && m.content && (
+          <div className="foot">
+            {s?.tokens ? (
+              <span>
+                {s.tps ? `${s.tps.toFixed(1)} tok/s · ` : ''}
+                {s.tokens} tokens
+              </span>
+            ) : null}
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(m.content);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+              }}
+            >
+              {copied ? 'Copied' : 'Copy reply'}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

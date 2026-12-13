@@ -82,12 +82,14 @@ async function downloadFile(url, dest, emit, signal, label) {
     const grab = (text) => {
       for (const m of text.matchAll(/releases\/tag\/(b\d+)(?=["'<\s&?#])/g)) tags.add(m[1]);
     };
-    for (const url of [`${GH}/releases.atom`, `${GH}/releases`, `${GH}/tags`]) {
+    // The newest tags are sometimes published before (or without) their binaries, so collect enough
+    // of them to reach one that has files: the feed holds ~10, each releases page ~10 more.
+    for (const url of [`${GH}/releases.atom`, `${GH}/releases`, `${GH}/releases?page=2`, `${GH}/releases?page=3`, `${GH}/releases?page=4`, `${GH}/tags`]) {
       try {
         const r = await fetch(url, { headers: UA, signal });
         if (r.ok) grab(await r.text());
       } catch (e) { rethrowAbort(e); }
-      if (tags.size >= 3) break;
+      if (tags.size >= 40) break;
     }
     if (!tags.size) {
       try {
@@ -163,9 +165,13 @@ async function resolveRelease(signal, { tag } = {}) {
       'Could not read the llama.cpp release list. Check your internet connection, or use Settings → Engine → "Use my own llama-server.exe".'
     );
   }
-  for (const t of tags.slice(0, 8)) {
-    const assets = await listAssets(t, signal);
-    if (assets.some((a) => /bin-win-.*\.zip$/.test(a.name))) return { tag: t, assets };
+  const scan = tags.slice(0, 40);
+  for (let i = 0; i < scan.length; i += 4) { // 4 at a time, still newest first
+    const batch = scan.slice(i, i + 4);
+    const lists = await Promise.all(batch.map((t) => listAssets(t, signal)));
+    for (let j = 0; j < batch.length; j++) {
+      if (lists[j].some((a) => /bin-win-.*\.zip$/.test(a.name))) return { tag: batch[j], assets: lists[j] };
+    }
   }
   return { tag: tags[0], assets: [] }; // asset list unavailable: file names are guessed later
 }

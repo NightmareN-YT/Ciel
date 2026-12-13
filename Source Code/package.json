@@ -1,9 +1,9 @@
 {
   "name": "ciel",
   "productName": "Ciel",
-  "version": "0.3.0",
+  "version": "0.5.1",
   "description": "Ciel: a desktop app for running AI models locally",
-  "author": "you",
+  "author": "Niyon",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -12,7 +12,8 @@
     "start": "vite build && electron .",
     "dist": "node scripts/fetch-engine.js && vite build && electron-builder --win",
     "fetch-engine": "node scripts/fetch-engine.js",
-    "dist:slim": "node scripts/fetch-engine.js --backends=vulkan,cpu && vite build && electron-builder --win"
+    "dist:slim": "node scripts/fetch-engine.js --backends=vulkan,cpu && vite build && electron-builder --win",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

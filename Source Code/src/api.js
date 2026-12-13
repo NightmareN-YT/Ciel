@@ -26,4 +26,3 @@ export const api = {
   stats: () => window.shell.stats(),
 };
 
-export const gb = (bytes) => (bytes / 1073741824).toFixed(1);
