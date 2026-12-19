@@ -1,0 +1,3 @@
+qrcode
+python-barcode
+Pillow

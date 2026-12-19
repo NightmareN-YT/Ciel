@@ -324,3 +324,49 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .color-input code { color: var(--muted); }
 
 @media (max-width: 760px) { .app { grid-template-columns: 1fr; } .side { display: none; } .grid2 { grid-template-columns: 1fr; } }
+
+/* ---------- Library and API ---------- */
+.inline > select.kind { flex: 0 0 auto; width: auto; }
+.lib .row-main { margin-bottom: 6px; }
+.lib-docs { margin-top: 12px; max-height: 280px; overflow: auto; }
+.lib-docs li { padding: 8px 0; }
+.doc-name { font-weight: 600; word-break: break-all; }
+.lib-test { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.hits { margin-top: 10px; display: grid; gap: 8px; }
+.passage { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 12px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.passage .muted { margin-bottom: 4px; }
+.sources { margin-top: 8px; font-size: 13px; }
+.sources summary { cursor: pointer; color: var(--muted); }
+.sources .passage { margin-top: 6px; }
+.api-grid { display: grid; gap: 4px 18px; grid-template-columns: 140px 1fr; align-items: end; margin: 12px 0; }
+.code-sample { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; font-family: var(--mono); font-size: 13px; overflow: auto; white-space: pre; margin: 10px 0 0; user-select: text; }
+.card .switch { display: flex; margin: 8px 0; }
+
+/* ---------- tools, skills, context size ---------- */
+.ctxsize { grid-column: 1 / -1; display: grid; gap: 8px; }
+.ctxsize input[type=number] { max-width: 180px; }
+.toolcard { margin: 6px 0 6px 38px; max-width: 760px; font-size: 13px; }
+.toolcard details { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 12px; }
+.toolcard summary { cursor: pointer; display: flex; gap: 8px; align-items: center; color: var(--muted); list-style: none; }
+.toolcard summary::-webkit-details-marker { display: none; }
+.toolcard summary code { background: transparent; color: var(--text); word-break: break-all; }
+.toolcard .tdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.toolcard.fail .tdot { background: #d14d4d; }
+.toolcard.dim { opacity: 0.6; }
+.tool-code, .tool-out { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; margin: 8px 0 4px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; user-select: text; }
+.filecard { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); }
+.filecard img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; }
+.filecard-main { display: grid; gap: 4px; min-width: 0; }
+.approval { margin: 10px 0 10px 38px; max-width: 760px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--raised); display: grid; gap: 8px; }
+.approval p { margin: 0; }
+.skill .row-main { align-items: flex-start; }
+.skill-editor { width: 100%; font-family: var(--mono); font-size: 13px; }
+
+/* a model turn: thinking, tool steps and text in one bubble */
+.bubble.turn { display: flex; flex-direction: column; gap: 8px; }
+.bubble.turn .toolcard { margin: 0; max-width: none; }
+.bubble.turn .filecard { margin-top: 6px; }
+.bubble.turn .foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+.filecard.gone { opacity: 0.7; }
+.skill .muted.small { margin-top: 4px; }

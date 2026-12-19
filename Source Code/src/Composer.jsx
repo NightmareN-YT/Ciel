@@ -43,6 +43,7 @@ export default function Composer({
                 <span key={a.id} className="chip">
                   {a.kind === 'image' && <img src={'data:image/jpeg;base64,' + a.data} alt="" />}
                   {a.name}
+                  {a.kind === 'file' && <em>{Math.max(1, Math.round(a.size / 1024))} KB · saved to the workspace</em>}
                   {a.kind === 'text' && <em>{a.truncated ? 'truncated · ' : ''}~{a.tokens} tokens</em>}
                   <button className="x" title="Remove" aria-label={`Remove ${a.name}`} onClick={() => att.setAtts((x) => x.filter((y) => y.id !== a.id))}>
                     ×
@@ -52,7 +53,7 @@ export default function Composer({
             </div>
           )}
           <div className="composer-row">
-            <input ref={fileRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { att.addFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={fileRef} type="file" multiple accept={att.agent ? undefined : ACCEPT} hidden onChange={(e) => { att.addFiles(e.target.files); e.target.value = ''; }} />
             <button className="icon-btn" title="Attach images or files" aria-label="Attach images or files" onClick={() => fileRef.current?.click()}>
               <Paperclip />
             </button>
@@ -89,6 +90,7 @@ export default function Composer({
           <div style={{ width: Math.min(100, (used / ctx) * 100) + '%' }} />
         </div>
         <div className={'ctxline' + (barClass ? ' warn' : '')}>
+          {phase === 'searching' ? 'Searching the library… ' : ''}
           {phase === 'compacting' ? 'Compacting older messages… ' : ''}
           ~{used} of {ctx} tokens
           {used > budget && ' · older messages will be left out'}

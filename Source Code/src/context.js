@@ -31,15 +31,27 @@ export function buildHistory({ system, messages, upTo, ctx, reserve, calib }) {
   const sys = system ? { role: 'system', content: system } : null;
   const budget = ctx - reserve;
   let total = sys ? apiTokens(sys) * calib : 0;
+  // the turn being answered (from your last message on) is always kept whole: when the model is in the
+  // middle of using tools, cutting it would leave a tool result without the call that produced it
+  let turn = live.length - 1;
+  for (let i = live.length - 1; i >= 0; i--) if (live[i].role === 'user') { turn = i; break; }
   let start = live.length;
   for (let i = live.length - 1; i >= 0; i--) {
     const cost = apiTokens(live[i]) * calib;
-    if (i < live.length - 1 && total + cost > budget) break;
+    if (i < turn && total + cost > budget) break;
     total += cost;
     start = i;
   }
-  while (start < live.length - 1 && live[start].role !== 'user') start++; // begin with a user turn
+  while (start < turn && live[start].role !== 'user') start++; // begin with a user turn
   const kept = live.slice(start);
+  // still too big: shorten the oldest tool outputs of this turn (the newest message stays untouched)
+  const used = () => ((sys ? apiTokens(sys) : 0) + sum(kept)) * calib;
+  for (let i = 0; i < kept.length - 1 && used() > budget; i++) {
+    const m = kept[i];
+    if (m.role === 'tool' && m.content.length > 400) {
+      kept[i] = { ...m, content: `${m.content.slice(0, 300)}\n…[earlier tool output removed to save space]` };
+    }
+  }
   return {
     messages: sys ? [sys, ...kept] : kept,
     dropped: start,

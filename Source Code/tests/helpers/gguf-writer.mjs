@@ -9,7 +9,7 @@ const str = (s) => Buffer.concat([u64(Buffer.byteLength(s)), Buffer.from(s)]);
 
 export function writeGguf(file, o = {}) {
   const {
-    arch = 'qwen3', layers = 4, layerBytes = 128, outputBytes = 64, embedBytes = 96,
+    arch = 'qwen3', ctxTrain = 0, layers = 4, layerBytes = 128, outputBytes = 64, embedBytes = 96,
     nHead = 8, nKv = 2, keyLen = 64, embedLen = 512, alignment = 32, fullAttnInterval, tokens = 3000,
   } = o;
 
@@ -24,6 +24,7 @@ export function writeGguf(file, o = {}) {
   if (Array.isArray(nKv)) add(`${arch}.attention.head_count_kv`, 9, Buffer.concat([u32(4), u64(nKv.length), ...nKv.map(u32)]));
   else add(`${arch}.attention.head_count_kv`, 4, u32(nKv));
   add(`${arch}.attention.key_length`, 4, u32(keyLen));
+  if (ctxTrain) add(`${arch}.context_length`, 4, u32(ctxTrain));
   if (fullAttnInterval) add(`${arch}.full_attention_interval`, 4, u32(fullAttnInterval));
   // large arrays that the reader has to skip
   add('tokenizer.ggml.tokens', 9, Buffer.concat([u32(8), u64(tokens), ...Array.from({ length: tokens }, (_, i) => str('tok' + i))]));

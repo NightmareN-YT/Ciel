@@ -2,6 +2,12 @@
 
 // One line of transcript for the summariser (no thinking, no file bodies).
 export function plainLine(m) {
+  // tool traffic is summarised briefly: the summary should keep what was done, not the raw output
+  if (m.role === 'tool') return `Tool ${m.name || ''} result: ${(m.content || '').slice(0, 300)}`;
+  if (m.tool_calls?.length) {
+    const calls = m.tool_calls.map((c) => `${c.function?.name}(${(c.function?.arguments || '').slice(0, 120)})`).join(', ');
+    return `Assistant used tools: ${calls}${m.content ? ` and said: ${m.content.slice(0, 1500)}` : ''}`;
+  }
   const extra = [
     m.files?.length ? `files: ${m.files.map((f) => f.name).join(', ')}` : '',
     m.images?.length ? `${m.images.length} image(s)` : '',

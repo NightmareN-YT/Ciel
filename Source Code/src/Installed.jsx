@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { call as E, cleanError as clean, gb } from './util.js';
 
 
@@ -15,6 +15,8 @@ function describeLayers(l) {
 
 export default function Installed({ settings, setSettings, status, installed, reload, jobs, startSetup, onBrowse }) {
   const [msg, setMsg] = useState('');
+  const [libModel, setLibModel] = useState(''); // the embedding model Library uses
+  useEffect(() => { E('ragStatus').then((s) => setLibModel(s.model)).catch(() => {}); }, [installed]);
 
   const act = async (fn, ok) => {
     setMsg('');
@@ -108,7 +110,8 @@ export default function Installed({ settings, setSettings, status, installed, re
               <div className="row-main">
                 <div>
                   <strong>{m.name}</strong>
-                  {settings.model === m.name && <span className="tag">in use</span>}
+                  {m.embedding ? <span className="tag">embedding</span> : settings.model === m.name && <span className="tag">in use</span>}
+                  {m.embedding && libModel === m.name && <span className="tag">used by Library</span>}
                   {m.mmproj && <span className="tag">vision</span>}
                   <div className="muted">
                     {gb(m.size)} GB{m.params ? ` · ${m.params}` : ''}{m.quant ? ` · ${m.quant}` : ''}
@@ -116,11 +119,20 @@ export default function Installed({ settings, setSettings, status, installed, re
                   </div>
                 </div>
                 <div className="row-actions">
-                  <button onClick={() => setSettings((s) => ({ ...s, model: m.name }))}>Use</button>
-                  {loaded ? (
-                    <button onClick={() => act(() => E('unload'))}>Unload</button>
+                  {m.embedding ? (
+                    <button disabled={m.missing || libModel === m.name}
+                      onClick={() => act(() => E('ragSetEmbedModel', { name: m.name }), `Library will use ${m.name}. Re-index your libraries to match.`)}>
+                      Use for Library
+                    </button>
                   ) : (
-                    <button disabled={m.missing} onClick={() => act(() => E('load', { name: m.name }), `Loaded ${m.name}`)}>Load</button>
+                    <>
+                      <button onClick={() => setSettings((s) => ({ ...s, model: m.name }))}>Use</button>
+                      {loaded ? (
+                        <button onClick={() => act(() => E('unload'))}>Unload</button>
+                      ) : (
+                        <button disabled={m.missing} onClick={() => act(() => E('load', { name: m.name }), `Loaded ${m.name}`)}>Load</button>
+                      )}
+                    </>
                   )}
                   <button className="danger" onClick={() => remove(m)}>Remove</button>
                 </div>

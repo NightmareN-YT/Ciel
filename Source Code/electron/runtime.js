@@ -105,6 +105,41 @@ module.exports = function createRuntime(env, models, system) {
     return { mode: 'auto', ...planLayers({ info, ctx, kv, vramBytes: vram * shrink, mmprojBytes }) };
   }
 
+  // The largest context that keeps the whole model on the GPU, and what the model was trained for.
+  // Used by Settings → "Auto-fit" and "Model max". Longer than trained still runs, but quality drops.
+  async function ctxSuggest(name) {
+    const m = models.find(name);
+    if (!m) throw new Error(`Model "${name}" was not found.`);
+    let info = null;
+    try { info = ggufInfo(m.path); } catch {}
+    const trained = info?.ctxTrain || 0;
+    const kv = settings().kvCache || 'f16';
+    let vram = null;
+    const manualGb = +settings().vramGB;
+    if (manualGb > 0) vram = manualGb * GB - 0.3 * GB;
+    else {
+      const mem = await system.gpuMemory();
+      if (mem) vram = mem.total - Math.max(0.4 * GB, 0.06 * mem.total);
+    }
+    if (!info?.layers || !vram || vram <= 0) {
+      return { trained, fit: 0, recommended: Math.min(trained || 8192, 8192), known: false, vramGB: 0 };
+    }
+    const mmprojBytes = m.mmproj && fs.existsSync(m.mmproj) ? safeSize(m.mmproj) : 0;
+    const full = (ctx) => planLayers({ info, ctx, kv, vramBytes: vram, mmprojBytes }).full;
+    const top = Math.min(trained || 131072, 4194304);
+    if (!full(2048)) return { trained, fit: 0, recommended: Math.min(trained || 4096, 4096), known: true, partial: true, vramGB: Math.round(vram / GB * 10) / 10 };
+    let lo = 2048;
+    let hi = top;
+    if (full(hi)) lo = hi;
+    while (hi - lo > 1024) {
+      const mid = Math.floor((lo + hi) / 2 / 1024) * 1024;
+      if (mid <= lo) break;
+      if (full(mid)) lo = mid; else hi = mid;
+    }
+    const fit = Math.floor(lo / 1024) * 1024;
+    return { trained, fit, recommended: trained ? Math.min(fit, trained) : fit, known: true, vramGB: Math.round(vram / GB * 10) / 10 };
+  }
+
   /* ---------- the server process ---------- */
   async function stop() {
     const s = srv;
@@ -208,6 +243,28 @@ module.exports = function createRuntime(env, models, system) {
     }
   }
 
+  // One request at a time uses the loaded model: Ciel's own chat and the local API take turns, so
+  // neither one can unload or switch the model while the other is still generating.
+  let lockTail = Promise.resolve();
+  function exclusive(fn, signal) {
+    const run = lockTail.then(() => {
+      if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+      return fn();
+    });
+    lockTail = run.then(() => {}, () => {});
+    return run;
+  }
+
+  // The engine for the embedding server: the CPU build when Ciel has one (it keeps the GPU free).
+  function embedEngine() {
+    const eng = resolveEngine();
+    if (eng?.source === 'bundled') {
+      const cpu = bundled().exes.cpu;
+      if (cpu) return { ...eng, exe: cpu, backend: 'cpu' };
+    }
+    return eng;
+  }
+
   // Serialised so two callers never start the engine at the same time.
   const ensure = (name, ctx = ctxDefault()) => (queue = queue.then(() => start(name, ctx), () => start(name, ctx)));
 
@@ -230,7 +287,7 @@ module.exports = function createRuntime(env, models, system) {
 
   return {
     resolveEngine, exePath: () => resolveEngine()?.exe || null, status, failedBackends,
-    ensure, stop, scheduleIdle, clearIdle, shutdown, current: () => srv,
+    ensure, stop, scheduleIdle, clearIdle, shutdown, current: () => srv, exclusive, embedEngine, ctxSuggest,
     backendProblem, isOom, gpuPlan,
   };
 };

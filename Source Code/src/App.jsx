@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Chat from './Chat.jsx';
+import KnowledgePage from './KnowledgePage.jsx';
 import ModelsPage from './ModelsPage.jsx';
 import { JobsChip } from './Downloads.jsx';
 import { useJobs } from './useJobs.js';
 import SettingsPage from './SettingsPage.jsx';
 import { applyTheme } from './theme.js';
-import { Cube, Gear, Plus } from './icons.jsx';
+import { Book, Cube, Gear, Plus } from './icons.jsx';
 import { api, store } from './api.js';
-import { gb } from './util.js';
+import { call, gb } from './util.js';
 import { DEFAULTS, newChat } from './defaults.js';
 
 const sameModels = (a, b) =>
@@ -21,7 +22,9 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [models, setModels] = useState([]);
   const [online, setOnline] = useState(false);
-  const [view, setView] = useState('chat'); // 'chat' | 'models' | 'settings'
+  const [view, setView] = useState('chat'); // 'chat' | 'library' | 'models' | 'settings'
+  const [libTab, setLibTab] = useState('docs'); // on the Library page: 'docs' | 'skills' | 'files'
+  const [libs, setLibs] = useState([]);
   const [version, setVersion] = useState(0); // bumps whenever a download/install finishes
   const [stats, setStats] = useState(null);
   const [query, setQuery] = useState('');
@@ -106,13 +109,19 @@ export default function App() {
     return () => clearInterval(t);
   }, [ready]);
 
+  // embedding models are for Library search, not for chatting
+  const chatModels = useMemo(() => models.filter((m) => !m.embedding), [models]);
+
   // pick a model automatically the first time
   useEffect(() => {
-    if (settings && models.length && !models.some((m) => m.name === settings.model)) {
-      const pick = models.find((m) => /qwen/i.test(m.name)) || models[0];
+    if (settings && chatModels.length && !chatModels.some((m) => m.name === settings.model)) {
+      const pick = chatModels.find((m) => /qwen/i.test(m.name)) || chatModels[0];
       setSettings((s) => ({ ...s, model: pick.name }));
     }
-  }, [models, settings]);
+  }, [chatModels, settings]);
+
+  const loadLibs = useCallback(() => call('ragList').then(setLibs).catch(() => {}), []);
+  useEffect(() => { if (ready) loadLibs(); }, [ready, loadLibs, version]);
 
   const updateChat = useCallback((id, patch) => {
     setChats((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch, updated: Date.now() } : c)));
@@ -127,6 +136,7 @@ export default function App() {
 
   if (!settings || !chats) return null;
   const active = chats.find((c) => c.id === activeId) || chats[0];
+  const lib = libs.find((l) => l.id === active.library) || null;
 
   // engine + a model + a test load, as one queued task
   const startSetup = () => {
@@ -149,6 +159,7 @@ export default function App() {
     setActiveId(c.id);
   };
   const removeChat = (id) => {
+    call('wsRemove', { chatId: id }).catch(() => {}); // the chat's workspace folder goes with it
     const rest = chats.filter((c) => c.id !== id);
     const next = rest.length ? rest : [newChat()];
     setChats(next);
@@ -156,6 +167,7 @@ export default function App() {
   };
   const exportChat = () => {
     const md = `# ${active.title}\n\n` + active.messages
+      .filter((m) => m.role !== 'tool' && m.content)
       .map((m) => `**${m.role === 'user' ? 'You' : settings.model}**\n\n${m.content}`)
       .join('\n\n---\n\n');
     window.shell.saveFile(`${active.title.replace(/[^\w\- ]+/g, '').trim() || 'chat'}.md`, md);
@@ -180,6 +192,7 @@ export default function App() {
         </nav>
         <JobsChip jobs={jobs} onOpen={() => setView('models')} />
         <nav className="side-nav">
+          <button className={'nav-btn' + (view === 'library' ? ' on' : '')} onClick={() => setView('library')}><Book /> Library</button>
           <button className={'nav-btn' + (view === 'models' ? ' on' : '')} onClick={() => setView('models')}><Cube /> Models</button>
           <button className={'nav-btn' + (view === 'settings' ? ' on' : '')} onClick={() => setView('settings')}><Gear /> Settings</button>
         </nav>
@@ -187,7 +200,9 @@ export default function App() {
 
       <main>
         {view === 'settings' ? (
-          <SettingsPage settings={settings} setSettings={setSettings} onBack={() => setView('chat')} />
+          <SettingsPage settings={settings} setSettings={setSettings} onBack={() => setView('chat')} onOpenSkills={() => { setLibTab('skills'); setView('library'); }} />
+        ) : view === 'library' ? (
+          <KnowledgePage tab={libTab} onTab={setLibTab} settings={settings} setSettings={setSettings} jobs={jobs} version={version} onBack={() => setView('chat')} onChanged={loadLibs} chats={chats} />
         ) : view === 'models' ? (
           <ModelsPage
             settings={settings}
@@ -202,9 +217,15 @@ export default function App() {
           <>
         <header className="top">
           <select value={settings.model} onChange={(e) => setSettings((s) => ({ ...s, model: e.target.value }))} aria-label="Model">
-            {models.length === 0 && <option value="">{settings.model || 'No models'}</option>}
-            {models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            {chatModels.length === 0 && <option value="">{settings.model || 'No models'}</option>}
+            {chatModels.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
           </select>
+          {libs.length > 0 && (
+            <select value={lib?.id || ''} onChange={(e) => updateChat(active.id, { library: e.target.value || undefined })} aria-label="Library" title="Answer from one of your libraries">
+              <option value="">No library</option>
+              {libs.map((l) => <option key={l.id} value={l.id}>Library: {l.name}</option>)}
+            </select>
+          )}
           <select value={settings.personaId} onChange={(e) => setSettings((s) => ({ ...s, personaId: e.target.value }))} aria-label="Persona">
             {settings.personas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -229,7 +250,7 @@ export default function App() {
           </div>
         )}
 
-        <Chat key={active.id} chat={active} settings={settings} onChange={updateChat} />
+        <Chat key={active.id} chat={active} settings={settings} setSettings={setSettings} onChange={updateChat} lib={lib} />
           </>
         )}
       </main>

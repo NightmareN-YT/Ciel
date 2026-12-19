@@ -15,7 +15,7 @@ function JobRow({ job, onCancel }) {
           <span className="muted">
             {p?.step ? `Step ${p.step} of ${p.steps} · ` : ''}
             {p?.status}
-            {n != null ? ` · ${n}% (${gb(p.completed)} of ${gb(p.total)} GB)` : ''}
+            {n != null ? (p.unit === 'files' ? ` · ${p.completed} of ${p.total} files` : ` · ${n}% (${gb(p.completed)} of ${gb(p.total)} GB)`) : ''}
           </span>
         </>
       )}

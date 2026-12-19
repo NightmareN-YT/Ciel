@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Browse from './Browse.jsx';
 import Downloads from './Downloads.jsx';
 import Installed from './Installed.jsx';
+import ApiSettings from './ApiSettings.jsx';
 import PageHeader from './PageHeader.jsx';
 import Tabs from './Tabs.jsx';
 import { GB, call as E, cleanError as clean, gb } from './util.js';
@@ -89,6 +90,7 @@ export default function ModelsPage({ settings, setSettings, jobs, version, refre
         tabs={[
           { id: 'installed', label: 'Installed', badge: installed.length },
           { id: 'browse', label: 'Browse and download' },
+          { id: 'api', label: 'Local API' },
         ]}
         value={tab}
         onChange={setTab}
@@ -97,9 +99,11 @@ export default function ModelsPage({ settings, setSettings, jobs, version, refre
       {tab === 'installed' ? (
         <Installed settings={settings} setSettings={setSettings} status={status} installed={installed} reload={reload}
           jobs={jobs} startSetup={startSetup} onBrowse={() => setTab('browse')} />
-      ) : (
+      ) : tab === 'browse' ? (
         <Browse settings={settings} specs={effSpecs} disk={disk} installed={installed} jobs={jobs}
           engineReady={!!status?.installed} onRefresh={() => { loadSpecs(); reload(); }} />
+      ) : (
+        <ApiSettings settings={settings} />
       )}
     </div>
   );

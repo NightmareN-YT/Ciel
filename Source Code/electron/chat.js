@@ -2,6 +2,8 @@
 // Chat requests: Ciel's message format <-> llama-server's OpenAI-compatible streaming API.
 
 function toOpenAi(m) {
+  if (m.role === 'tool') return { role: 'tool', tool_call_id: m.tool_call_id, content: m.content };
+  if (m.tool_calls?.length) return { role: 'assistant', content: m.content || '', tool_calls: m.tool_calls };
   if (!m.images?.length) return { role: m.role, content: m.content };
   return {
     role: m.role,
@@ -16,6 +18,10 @@ function toOpenAi(m) {
 // { done: true, eval_count, eval_duration (ns), prompt_eval_count }.
 module.exports = function createChat(env, runtime) {
   async function chat(body, send, signal) {
+    return runtime.exclusive(() => chatLocked(body, send, signal), signal);
+  }
+
+  async function chatLocked(body, send, signal) {
     const o = body.options || {};
     const s = await runtime.ensure(body.model, +o.num_ctx || env.ctxDefault());
     runtime.clearIdle();
@@ -31,6 +37,7 @@ module.exports = function createChat(env, runtime) {
         presence_penalty: o.presence_penalty,
         chat_template_kwargs: { enable_thinking: body.think !== false },
       };
+      if (body.tools?.length) { req.tools = body.tools; req.tool_choice = 'auto'; }
       const t0 = Date.now();
       const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
         method: 'POST',
@@ -53,6 +60,7 @@ module.exports = function createChat(env, runtime) {
       let usage = null;
       let timings = null;
       let n = 0;
+      const calls = new Map(); // tool calls arrive in pieces: index -> { id, name, args }
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -79,7 +87,22 @@ module.exports = function createChat(env, runtime) {
             n++;
             send({ message: { role: 'assistant', content: d.content }, done: false });
           }
+          for (const tc of d.tool_calls || []) {
+            const c = calls.get(tc.index ?? 0) || { id: '', name: '', args: '' };
+            if (tc.id) c.id = tc.id;
+            if (tc.function?.name) c.name += tc.function.name;
+            if (tc.function?.arguments) c.args += tc.function.arguments;
+            calls.set(tc.index ?? 0, c);
+          }
         }
+      }
+      if (calls.size) {
+        const tool_calls = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([i, c]) => ({
+          id: c.id || `call_${Date.now().toString(36)}_${i}`,
+          type: 'function',
+          function: { name: c.name, arguments: c.args || '{}' },
+        }));
+        send({ message: { role: 'assistant', content: '', tool_calls }, done: false });
       }
       const ms = timings?.predicted_ms ?? Date.now() - t0;
       send({

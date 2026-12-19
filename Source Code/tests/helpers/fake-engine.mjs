@@ -30,9 +30,37 @@ require('http').createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
   req.on('end', () => {
+    if (req.url.startsWith('/v1/embeddings')) {
+      // a bag-of-words vector (32 numbers), so texts that share words get similar vectors
+      const input = [].concat(JSON.parse(body || '{}').input || []);
+      const data = input.map((t, index) => {
+        const v = new Array(32).fill(0);
+        for (const w of String(t).toLowerCase().match(/[a-z0-9]+/g) || []) {
+          let h = 0;
+          for (const ch of w) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+          v[h % 32] += 1;
+        }
+        return { object: 'embedding', index, embedding: v };
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ data, usage: { prompt_tokens: input.length * 3, total_tokens: input.length * 3 } }));
+    }
     if (process.env.FAKE_LAST_REQUEST) fs.writeFileSync(process.env.FAKE_LAST_REQUEST, body);
+    if (!JSON.parse(body || '{}').stream) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Hello world', reasoning_content: 'hmm ok' } }], usage: { prompt_tokens: 42, completion_tokens: 4 } }));
+    }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     const send = (o) => res.write('data: ' + JSON.stringify(o) + '\\n\\n');
+    const sent = JSON.parse(body || '{}');
+    if ((sent.tools || []).length && !(sent.messages || []).some((m) => m.role === 'tool')) {
+      // a model that wants to call a tool, with the call arriving in two pieces
+      send({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'list_files', arguments: '{"pa' } }] } }] });
+      send({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: 'th": "."}' } }] } }] });
+      send({ choices: [], usage: { prompt_tokens: 50, completion_tokens: 8 }, timings: { predicted_ms: 100, predicted_n: 8 } });
+      res.write('data: [DONE]\\n\\n');
+      return res.end();
+    }
     send({ choices: [{ delta: { reasoning_content: 'hmm ' } }] });
     send({ choices: [{ delta: { reasoning_content: 'ok' } }] });
     send({ choices: [{ delta: { content: 'Hello ' } }] });

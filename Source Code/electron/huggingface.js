@@ -23,12 +23,13 @@ module.exports = function createHuggingFace(env, models) {
   }
 
   // Browsable list of GGUF repositories (search and sort are done by Hugging Face).
-  async function list({ q = '', sort = 'downloads', limit = 100 } = {}) {
+  async function list({ q = '', sort = 'downloads', limit = 100, embedding = false } = {}) {
     const sorts = ['downloads', 'likes', 'lastModified', 'trendingScore', 'createdAt'];
     const mk = (srt, expand) => {
       const p = new URLSearchParams();
       if (String(q).trim()) p.set('search', String(q).trim());
       p.set('filter', 'gguf');
+      if (embedding) p.set('pipeline_tag', 'feature-extraction');
       p.set('sort', srt);
       p.set('direction', '-1');
       p.set('limit', String(Math.min(300, Math.max(10, +limit || 100))));
@@ -58,7 +59,7 @@ module.exports = function createHuggingFace(env, models) {
 
   // Downloads one file into the models folder and registers it. Returns the model name
   // (null for a vision file, which is attached to the repository's models instead).
-  async function download({ repo, file }, emit, signal) {
+  async function download({ repo, file, role }, emit, signal) {
     const dest = path.join(modelsDir(), repo.replace('/', '__'), path.basename(file));
     const url = `https://huggingface.co/${repo}/resolve/main/${file.split('/').map(encodeURIComponent).join('/')}`;
     await downloadFile(url, dest, emit, signal, `Downloading ${path.basename(file)}`);
@@ -68,7 +69,9 @@ module.exports = function createHuggingFace(env, models) {
       persist();
       return null;
     }
-    return models.addModel({ name: path.basename(file, '.gguf'), path: dest, repo, source: 'download' }).name;
+    const entry = { name: path.basename(file, '.gguf'), path: dest, repo, source: 'download' };
+    if (role === 'embedding') entry.embedding = true;
+    return models.addModel(entry).name;
   }
 
   return { files, list, download };

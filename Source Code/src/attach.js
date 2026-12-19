@@ -17,14 +17,17 @@ async function toJpegBase64(file, max = 1024) {
   return c.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
 
-export async function readAttachment(file, ctxTokens) {
+// With tools on, any file can be attached: it is saved into the chat's workspace and the model reads it
+// with its tools (so scanned PDFs, spreadsheets, archives and huge files work too).
+export async function readAttachment(file, ctxTokens, { agent = false } = {}) {
   const name = file.name || 'pasted-image.png';
   const ext = name.split('.').pop().toLowerCase();
   const id = crypto.randomUUID();
 
   if (file.type.startsWith('image/')) {
-    return { id, kind: 'image', name, data: await toJpegBase64(file) };
+    return { id, kind: 'image', name, data: await toJpegBase64(file), file };
   }
+  if (agent) return { id, kind: 'file', name, file, size: file.size, tokens: 30 };
 
   let text;
   if (ext === 'pdf' || ext === 'docx') {

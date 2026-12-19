@@ -116,7 +116,7 @@ ipcMain.handle('file:extract', async (_e, name, bytes) => {
     const ext = path.extname(name).toLowerCase();
     if (ext === '.pdf') {
       const pdf = require('pdf-parse/lib/pdf-parse.js');
-      return { text: (await pdf(buf)).text };
+      return { text: (await pdf(new Uint8Array(buf))).text };
     }
     if (ext === '.docx') {
       const mammoth = require('mammoth');
@@ -173,6 +173,7 @@ function createWindow() {
 app.whenReady().then(() => {
   if (!DEV) Menu.setApplicationMenu(null);
   createWindow();
+  engine.startApi().catch((e) => console.error('Could not start the API:', e));
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });
 app.on('second-instance', () => {

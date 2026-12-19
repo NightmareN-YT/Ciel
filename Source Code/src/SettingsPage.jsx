@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import AgentSettings from './AgentSettings.jsx';
+import ContextSize from './ContextSize.jsx';
 import PageHeader from './PageHeader.jsx';
 import Tabs from './Tabs.jsx';
 import { composeSystem, estTokens } from './prompt.js';
@@ -16,6 +18,7 @@ const TABS = [
   { id: 'generation', label: 'Generation' },
   { id: 'context', label: 'Context' },
   { id: 'engine', label: 'Engine' },
+  { id: 'agent', label: 'Agent' },
 ];
 
 const THEMES = [
@@ -31,7 +34,7 @@ const COLOR_FIELDS = [
   ['think', 'Thinking'],
 ];
 
-export default function SettingsPage({ settings, setSettings, onBack }) {
+export default function SettingsPage({ settings, setSettings, onBack, onOpenSkills }) {
   const [tab, setTab] = useState('appearance');
   const set = (patch) => setSettings((s) => ({ ...s, ...patch }));
   const setIdentity = (patch) => setSettings((s) => ({ ...s, identity: { ...s.identity, ...patch } }));
@@ -65,6 +68,8 @@ export default function SettingsPage({ settings, setSettings, onBack }) {
     <div className="page">
       <PageHeader title="Settings" onBack={onBack} />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
+
+      {tab === 'agent' && <AgentSettings settings={settings} set={set} setSettings={setSettings} onOpenSkills={onOpenSkills} />}
 
       {tab === 'appearance' && (
         <>
@@ -186,11 +191,7 @@ export default function SettingsPage({ settings, setSettings, onBack }) {
               onChange={(e) => setOpt({ presence_penalty: e.target.value })} /></label>
             <label>Max thinking tokens<input type="number" min="0" step="100" value={settings.maxThinkTokens}
               onChange={(e) => set({ maxThinkTokens: e.target.value })} /></label>
-            <label>Context size
-              <select value={settings.options.num_ctx} onChange={(e) => setOpt({ num_ctx: +e.target.value })}>
-                {[2048, 3072, 4096, 6144, 8192, 12288, 16384].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
+            <ContextSize settings={settings} setOpt={setOpt} />
             <label>Keep loaded for<input value={settings.keepAlive} placeholder="5m" onChange={(e) => set({ keepAlive: e.target.value })} /></label>
           </div>
           <p className="muted">

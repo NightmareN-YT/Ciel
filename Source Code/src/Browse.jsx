@@ -102,6 +102,8 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
   const [hideInstalled, setHideInstalled] = useState(false);
   const [limit, setLimit] = useState(100);
   const [open, setOpen] = useState(null);
+  const [kind, setKind] = useState('chat'); // 'chat' | 'embedding' (embedding models power Library search)
+  const embed = kind === 'embedding';
 
   const ctx = +settings.options.num_ctx || 4096;
   const kv = settings.kvCache || 'f16';
@@ -110,12 +112,12 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
   const loadList = async () => {
     setLoading(true);
     setError('');
-    try { setList(await E('hfList', { q: query, sort, limit })); } catch (e) { setError(clean(e)); }
+    try { setList(await E('hfList', { q: query, sort, limit, embedding: embed })); } catch (e) { setError(clean(e)); }
     setLoading(false);
   };
   // reload only when the search inputs change (loadList is recreated every render)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { loadList(); }, [query, sort, limit]);
+  useEffect(() => { loadList(); }, [query, sort, limit, kind]);
 
   const installedRepos = useMemo(() => new Set(installed.map((m) => m.repo).filter(Boolean)), [installed]);
   const installedFiles = useMemo(() => new Set(installed.map((m) => m.path.split(/[\\/]/).pop())), [installed]);
@@ -137,8 +139,10 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
     [list, specs, fitCtx, installedRepos]
   );
 
+  // embedding models are all small and run on the CPU, so the size and fit filters don't apply to them
   const shown = rows.filter(
     (r) =>
+      embed ? !hideInstalled || !r.installed :
       SIZE_BUCKETS[size](r.paramsB) &&
       (fit === 'any' || (fit === 'gpu' ? r.fit.level === 'gpu' : canRun(r.fit) || r.fit.level === 'unknown')) &&
       (!vision || r.vision) &&
@@ -149,8 +153,10 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
     jobs.enqueue({
       key: `dl:${repo}/${file}`,
       title: `Downloading ${file}`,
-      run: (cb) => window.shell.task('download', { repo, file }, cb),
-      doneMessage: `${file} downloaded. Find it under Installed, then Load and Use it.`,
+      run: (cb) => window.shell.task('download', { repo, file, role: embed ? 'embedding' : undefined }, cb),
+      doneMessage: embed
+        ? `${file} downloaded. Find it under Installed, then choose "Use for Library".`
+        : `${file} downloaded. Find it under Installed, then Load and Use it.`,
     });
 
   return (
@@ -160,7 +166,11 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
       )}
       <div className="hub-controls">
         <div className="inline">
-          <input value={q} placeholder="Search models, e.g. qwen, gemma, llama, coder"
+          <select className="kind" value={kind} onChange={(e) => { setKind(e.target.value); setOpen(null); }} aria-label="Kind of model">
+            <option value="chat">Chat models</option>
+            <option value="embedding">Embedding models (Library)</option>
+          </select>
+          <input value={q} placeholder={embed ? 'Search embedding models, e.g. nomic, bge, e5, qwen3 embedding' : 'Search models, e.g. qwen, gemma, llama, coder'}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setQuery(q.trim())} />
           <button className="primary" onClick={() => setQuery(q.trim())}>Search</button>
           <button onClick={() => { onRefresh(); loadList(); }} disabled={loading}>Refresh</button>
@@ -169,18 +179,29 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
           <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
             {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <select value={size} onChange={(e) => setSize(e.target.value)} aria-label="Model size">
-            {SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <select value={fit} onChange={(e) => setFit(e.target.value)} aria-label="Fit">
-            {FITS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <label className="check"><input type="checkbox" checked={vision} onChange={(e) => setVision(e.target.checked)} /> Vision</label>
+          {!embed && (
+            <>
+              <select value={size} onChange={(e) => setSize(e.target.value)} aria-label="Model size">
+                {SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <select value={fit} onChange={(e) => setFit(e.target.value)} aria-label="Fit">
+                {FITS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <label className="check"><input type="checkbox" checked={vision} onChange={(e) => setVision(e.target.checked)} /> Vision</label>
+            </>
+          )}
           <label className="check"><input type="checkbox" checked={hideInstalled} onChange={(e) => setHideInstalled(e.target.checked)} /> Hide installed</label>
         </div>
       </div>
 
       {error && <div className="error">{error}</div>}
+      {embed && (
+        <p className="muted">
+          Embedding models turn your documents into numbers so Library can search by meaning. They are small (about 50–600 MB) and run on
+          the CPU, so they don't take GPU memory from your chat model. Ciel already downloads one automatically the first time you add
+          documents; this is for choosing a different one (for example a multilingual one).
+        </p>
+      )}
       <p className="muted">
         {loading ? 'Loading…' : `Showing ${shown.length} of ${list.length} models${query ? ` for “${query}”` : ''}`}
       </p>
@@ -200,7 +221,7 @@ export default function Browse({ settings, specs, disk, installed, jobs, engineR
                   {m.updated ? ` · updated ${ago(m.updated)}` : ''}
                 </div>
               </div>
-              <span className={'fit ' + m.fit.level}>{m.fit.label}</span>
+              {embed ? <span className="fit gpu">Small, runs on CPU</span> : <span className={'fit ' + m.fit.level}>{m.fit.label}</span>}
             </button>
             {open === m.id && (
               <Files repo={m.id} paramsB={m.paramsB} fitCtx={fitCtx} disk={disk} jobs={jobs}

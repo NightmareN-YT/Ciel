@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { quantOf, paramsOf, safeSize, inside } = require('./util');
+const { looksEmbedding } = require('./rag-core');
+const { ggufInfo } = require('./gguf');
 
 module.exports = function createModels(env) {
   const { data, persist, getWin, dialog, modelsDir } = env;
@@ -19,7 +21,12 @@ module.exports = function createModels(env) {
     let name = e.name;
     let i = 2;
     while (list.some((m) => m.name === name)) name = `${e.name} (${i++})`;
-    const entry = { ...e, name, size: safeSize(e.path) };
+    const entry = { ...e, name, size: safeSize(e.path), added: Date.now() };
+    if (typeof entry.embedding !== 'boolean') {
+      let arch = '';
+      try { arch = ggufInfo(e.path).arch || ''; } catch {}
+      entry.embedding = looksEmbedding(name, arch);
+    }
     const mm = e.repo && data().engineMmproj?.[e.repo];
     if (!entry.mmproj && mm && fs.existsSync(mm)) entry.mmproj = mm;
     list.push(entry);
@@ -35,6 +42,7 @@ module.exports = function createModels(env) {
       ...m,
       quant: quantOf(m.name),
       params: paramsOf(m.name),
+      embedding: !!m.embedding,
       managed: inside(modelsDir(), m.path),
       missing: !fs.existsSync(m.path),
     }));
@@ -42,6 +50,7 @@ module.exports = function createModels(env) {
   // the short form the chat screen needs
   const toListItem = (m) => ({
     name: m.name,
+    embedding: !!m.embedding,
     size: m.size || safeSize(m.path),
     details: { family: 'gguf', format: 'gguf', parameter_size: paramsOf(m.name), quantization_level: quantOf(m.name) },
   });

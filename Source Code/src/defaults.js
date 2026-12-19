@@ -32,6 +32,10 @@ export const DEFAULTS = {
   compactKeep: 4, // newest messages kept word for word
   compactWords: 150, // target summary length
   compactInstructions: '',
+  ragTopK: 5, // passages from a library given to the model per question
+  agent: true, // the model may use tools (files, Python, skills, libraries)
+  codeApproval: 'ask', // 'ask' | 'auto'
+  maxSteps: 12, // most tool steps for one message
   options: { temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 1.5, num_ctx: 4096 },
 };
 
